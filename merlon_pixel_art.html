@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        body{
+            background-color: bisque;
+        }
+        #custom-color{
+            width:28px;
+            height:28px;
+            border:none;
+            cursor:pointer;
+        }
+        .cells{
+            display: inline-block;
+        }
+        .container-dessin{
+            width: 100%;
+            background-color: rgb(221, 193, 159);
+            border: 1px solid rgb(225, 147, 75);
+            border-radius: 8px;
+            padding: 15px;
+            box-sizing: border-box;
+        }
+        .container-toolbar{
+            display: flex;
+            align-items: center;
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            background-color: rgb(221, 193, 159);
+            border: 1px solid rgb(225, 147, 75);
+            border-radius: 8px;
+        }
+        .buttons{
+            background-color: rgb(225, 147, 75);
+            border: none;
+            padding: 6px 12px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .separator{
+            flex: 1;
+            min-width: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="toolbar" class="container-toolbar">
+        <div class="separator"></div>
+        <input type="color" id="custom-color" title="Couleur personnalisée" value="#000">
+        <div class="separator"></div>
+        <input type="button" id="dwn-button" value="Download PNG" class="buttons">
+        <div class="separator"></div>
+        <input type="button" id="dwn-arr-button" value="Download as text" class="buttons">
+        <div class="separator"></div>
+        <input type="button" id="dwn-import-arr-button" value="Import a text" class="buttons">
+        <div class="separator"></div>
+        <input type="button" id="clear-button" value="Clear all" class="buttons">
+        <div class="separator"></div>
+    </div>
+    <br>
+    <div id="dessin" class="container-dessin"></div>
+    <!-- <script src="script.js"></script> -->
+    <script>
+        const TAILLE = 4;
+        const STAGES = 5;
+        const BOX = document.getElementById("dessin");
+        let dessin = [];
+        let drawing = false
+        let erasing = false
+        let color = "#000"
+
+        function create_drawboard() {
+            const totalWidth = ((STAGES - 1) * 2 + 3) * TAILLE
+            const cellSize = 100 / totalWidth
+
+            for (let stage = 0; stage < STAGES; stage++) {
+                const rowWidth = (stage * 2 + 1) * TAILLE;
+
+                for (let y = 0; y < TAILLE + 1; y++) {
+                    const row = document.createElement("div");
+                    row.style.display = "flex";
+                    row.style.justifyContent = "center";
+                    row.style.width = "100%";
+
+                    dessin.push(new Array(rowWidth).fill("rgba(0,0,0,0)"));
+
+                    for (let x = 0; x < rowWidth; x++) {
+                        const cell = document.createElement("div");
+                        cell.style.width = `${cellSize}vmin`;
+                        cell.style.height = `${cellSize}vmin`;
+                        cell.style.boxSizing = "border-box";
+                        cell.style.border = "1px solid black";
+                        cell.style.cursor = "pointer";
+                        cell.classList.add("cells")
+
+                        cell.addEventListener("mouseenter", () => {
+                            if(drawing){
+                                cell.style.backgroundColor = color
+                                dessin[(TAILLE+1)*stage+y][x]=color
+                            }else if (erasing){
+                                cell.style.backgroundColor = ""
+                                dessin[(TAILLE+1)*stage+y][x]=0
+                            }
+                        })
+                        cell.addEventListener("click", (e) => {
+                            if(e.button === 0){
+                                cell.style.backgroundColor = color
+                                dessin[(TAILLE+1)*stage+y][x]=color
+                            }
+                        })
+                        cell.addEventListener("contextmenu", (e) => {
+                            e.preventDefault()
+                            cell.style.backgroundColor = ""
+                            dessin[(TAILLE+1)*stage+y][x]=0
+                        });
+
+                        row.appendChild(cell);
+                    }
+
+                    BOX.appendChild(row);
+                }
+            }
+        }
+        function exportImage() {
+        const PIXEL = 16
+        const totalWidth = ((STAGES - 1) * 2 + 3) * TAILLE; // largeur max en cellules
+        const totalHeight = STAGES * (TAILLE + 1);           // hauteur totale en cellules
+
+        let canvas = document.createElement("canvas");
+        canvas.width = totalWidth * PIXEL;
+        canvas.height = totalHeight * PIXEL;
+        let ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "rgba(0,0,0,0)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        let rowOffset = 0;
+
+        for (let stage = 0; stage < STAGES; stage++) {
+            const rowWidth = (stage * 2 + 1) * TAILLE;
+            const offsetX = (totalWidth - rowWidth) / 2; // centrage
+
+            for (let y = 0; y < TAILLE + 1; y++) {
+            for (let x = 0; x < rowWidth; x++) {
+                const val = dessin[(TAILLE+1)*stage+y][x]
+                if (val) {
+                ctx.fillStyle = val;
+                ctx.fillRect(
+                    (offsetX + x) * PIXEL,
+                    (rowOffset + y) * PIXEL,
+                    PIXEL,
+                    PIXEL
+                );
+                }
+            }
+            }
+            rowOffset += TAILLE + 1;
+        }
+
+        // Téléchargement
+        const link = document.createElement("a");
+        link.download = "merlon_personnalise.png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+        }
+        function importArray(arr_pix){
+            let all_cells = document.body.querySelectorAll(".cells")
+            console.log(all_cells)
+            let cell_nbr = 0
+            // Il va manquer des vérifications que le tableau est bien correct, disons que les bons usages sont bien respectés
+            for(let i = 0; i<arr_pix.length; i++){
+                for(let j=0; j<arr_pix[i].length; j++){
+                    dessin[i][j] = arr_pix[i][j]
+                    all_cells[cell_nbr+j].style.backgroundColor = arr_pix[i][j]
+                }
+                cell_nbr += arr_pix[i].length
+            }
+        }
+        function exportArray(){
+            const link = document.createElement("a");
+            link.download = "merlon_personnalise_array.txt";
+            link.href = "data:text/plain,"+ encodeURIComponent(JSON.stringify(dessin))
+            link.click();
+        }
+        function clearAll(){
+            let all_cells = document.body.querySelectorAll(".cells")
+            let cell_nbr = 0
+            for(let i = 0; i<dessin.length; i++){
+                for(let j=0; j<dessin[i].length; j++){
+                    dessin[i][j] = "rbga(0,0,0,0)"
+                    all_cells[cell_nbr+j].style.backgroundColor = ""
+                }
+                cell_nbr += dessin[i].length
+            }
+        }
+
+        create_drawboard();
+        document.addEventListener("mousedown", (e)=>{
+            if (e.button === 0) drawing = true;
+            if (e.button === 2) erasing = true;
+        })
+        document.addEventListener("mouseup", (e)=>{
+            if (e.button === 0) drawing = false;
+            if (e.button === 2) erasing = false;
+        })
+        document.getElementById("custom-color").addEventListener("input", (e)=>{
+            color = e.target.value
+        })
+        document.getElementById("dwn-button").addEventListener("click", exportImage)
+        document.getElementById("dwn-arr-button").addEventListener("click", exportArray)
+        document.getElementById("clear-button").addEventListener("click", clearAll)
+    </script>
+</body>
+</html>
